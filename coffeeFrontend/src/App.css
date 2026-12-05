@@ -619,10 +619,12 @@ button {
   border-radius: 999px;
   background: linear-gradient(90deg, #3b82f6, #ef4444);
   box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.28);
+  transform-origin: center;
 }
 
 .temperature-marker {
   position: absolute;
+  left: var(--temperature-position);
   top: 50%;
   width: 30px;
   height: 30px;
@@ -631,6 +633,35 @@ button {
   background: #fffaf2;
   box-shadow: 0 0 0 3px rgba(255, 250, 242, 0.9), 0 4px 12px rgba(0, 0, 0, 0.4);
   transform: translate(-50%, -50%);
+}
+
+.temperature-screen.is-visible .temperature-track {
+  animation: temperatureTrackTilt 3.8s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+.temperature-screen.is-visible .temperature-marker {
+  animation: temperatureMarkerJourney 3.8s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes temperatureMarkerJourney {
+  0%, 8% { left: var(--temperature-position); }
+  23%, 31% { left: 0%; }
+  55%, 63% { left: 100%; }
+  84%, 100% { left: var(--temperature-position); }
+}
+
+@keyframes temperatureTrackTilt {
+  0%, 10% { transform: rotate(0deg); }
+  23%, 31% { transform: rotate(-5deg); }
+  55%, 63% { transform: rotate(5deg); }
+  84%, 100% { transform: rotate(0deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .temperature-screen.is-visible .temperature-track,
+  .temperature-screen.is-visible .temperature-marker {
+    animation: none;
+  }
 }
 
 .drink-screen h2 {

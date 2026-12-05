@@ -112,6 +112,7 @@ function App() {
   const monthScreenSection = useRef<HTMLElement>(null)
   const drinkScreenSection = useRef<HTMLElement>(null)
   const locationScreenSection = useRef<HTMLElement>(null)
+  const temperatureScreenSection = useRef<HTMLElement>(null)
   const sizeScreenSection = useRef<HTMLElement>(null)
   const specialScreenSection = useRef<HTMLElement>(null)
   const timingScreenSection = useRef<HTMLElement>(null)
@@ -122,6 +123,7 @@ function App() {
   const [drinkScreenVisible, setDrinkScreenVisible] = useState(false)
   const [locationScreenVisible, setLocationScreenVisible] = useState(false)
   const [locationCounts, setLocationCounts] = useState<number[]>([])
+  const [temperatureScreenVisible, setTemperatureScreenVisible] = useState(false)
   const [sizeScreenVisible, setSizeScreenVisible] = useState(false)
   const [specialScreenVisible, setSpecialScreenVisible] = useState(false)
   const [timingScreenVisible, setTimingScreenVisible] = useState(false)
@@ -172,6 +174,20 @@ function App() {
     observer.observe(section)
     return () => observer.disconnect()
   }, [])
+
+  useEffect(() => {
+    const section = temperatureScreenSection.current
+    if (!section) return
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting || loading) return
+      setTemperatureScreenVisible(true)
+      observer.disconnect()
+    }, { threshold: 0.3 })
+
+    observer.observe(section)
+    return () => observer.disconnect()
+  }, [loading])
 
   useEffect(() => {
     if (!locationScreenVisible || loading || summary.locations.length === 0) return
@@ -511,7 +527,10 @@ function App() {
           </ol>
         </section>
 
-        <section className="screen data-screen temperature-screen">
+        <section
+          ref={temperatureScreenSection}
+          className={`screen data-screen temperature-screen${temperatureScreenVisible ? ' is-visible' : ''}`}
+        >
           <h2>This year you were feeling</h2>
           <div className="temperature-slider">
             <div className="temperature-labels" aria-hidden="true">
@@ -526,8 +545,9 @@ function App() {
               aria-valuemax={100}
               aria-valuenow={temperaturePosition}
               aria-valuetext={`${temperaturePosition.toFixed(2)}% toward hot`}
+              style={{ '--temperature-position': `${temperaturePosition}%` } as CSSProperties}
             >
-              <span className="temperature-marker" style={{ left: `${temperaturePosition}%` }} />
+              <span className="temperature-marker" />
             </div>
           </div>
         </section>
