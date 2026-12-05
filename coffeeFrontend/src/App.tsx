@@ -26,6 +26,7 @@ type ApiSummary = {
 }
 
 const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '')
 const emptySummary: ApiSummary = {
   count: 0,
   withoutBright: 0,
@@ -205,26 +206,26 @@ function App() {
     const fetchData = async () => {
       try {
         const paths = [
-          '/api/rhea',
-          '/api/rhea/numberOfCoffee',
-          '/api/rhea/numberCoffeeWithBright',
-          '/api/rhea/numberCoffeeWithoutBright',
-          '/api/rhea/mostCoffeeMonth',
-          '/api/rhea/favoriteDrink',
-          '/api/rhea/drinkTally',
-          '/api/rhea/locationMode',
-          '/api/rhea/hotOrCold',
-          '/api/rhea/topDrinkSizes',
-          '/api/rhea/numberOfSpecial',
-          '/api/rhea/specialsRank',
-          '/api/rhea/earliestCoffee',
-          '/api/rhea/latestCoffee',
-          '/api/rhea/orderNameTally',
-          '/api/rhea/oddOrderName',
-          '/api/rhea/starbucksLocations',
+          '/rhea',
+          '/rhea/numberOfCoffee',
+          '/rhea/numberCoffeeWithBright',
+          '/rhea/numberCoffeeWithoutBright',
+          '/rhea/mostCoffeeMonth',
+          '/rhea/favoriteDrink',
+          '/rhea/drinkTally',
+          '/rhea/locationMode',
+          '/rhea/hotOrCold',
+          '/rhea/topDrinkSizes',
+          '/rhea/numberOfSpecial',
+          '/rhea/specialsRank',
+          '/rhea/earliestCoffee',
+          '/rhea/latestCoffee',
+          '/rhea/orderNameTally',
+          '/rhea/oddOrderName',
+          '/rhea/starbucksLocations',
         ]
 
-        const responses = await Promise.all(paths.map((path) => fetch(path).then((response) => response.json())))
+        const responses = await Promise.all(paths.map((path) => fetch(`${apiBaseUrl}${path}`).then((response) => response.json())))
         const [allData, totalData, brightData, withoutData, monthData, favoriteData, drinkData, locationData, hotColdData, sizeData, specialData, specialsRankData, earliestData, latestData, nameData, oddNameData, starbucksData] = responses
 
         const rawRecords: unknown = allData?.drecords
