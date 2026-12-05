@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
-import { BarChart, Bar, ResponsiveContainer, Tooltip, XAxis } from 'recharts'
+import { BarChart, Bar, Cell, ResponsiveContainer, Tooltip, XAxis } from 'recharts'
 import './App.css'
 
 type MonthResult = { month?: string; year?: number; count?: number }
@@ -49,6 +49,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+function createRandomBarDelays(length: number): number[] {
+  const shuffledIndices = Array.from({ length }, (_, index) => index)
+  for (let index = shuffledIndices.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1))
+    const currentIndex = shuffledIndices[index]
+    shuffledIndices[index] = shuffledIndices[swapIndex]
+    shuffledIndices[swapIndex] = currentIndex
+  }
+
+  const delays = Array<number>(length).fill(0)
+  shuffledIndices.forEach((barIndex, order) => {
+    delays[barIndex] = order * 0.18
+  })
+  return delays
+}
+
 function useCountUp(sectionRef: RefObject<HTMLElement | null>, target: number, loading: boolean) {
   const [count, setCount] = useState(0)
 
@@ -93,17 +109,89 @@ function App() {
   const [summary, setSummary] = useState<ApiSummary>(emptySummary)
   const [loading, setLoading] = useState(true)
   const brightCountSection = useRef<HTMLElement>(null)
+  const monthScreenSection = useRef<HTMLElement>(null)
+  const drinkScreenSection = useRef<HTMLElement>(null)
+  const locationScreenSection = useRef<HTMLElement>(null)
   const sizeScreenSection = useRef<HTMLElement>(null)
   const specialScreenSection = useRef<HTMLElement>(null)
   const timingScreenSection = useRef<HTMLElement>(null)
   const nameScreenSection = useRef<HTMLElement>(null)
   const starbucksScreenSection = useRef<HTMLElement>(null)
+  const [monthScreenVisible, setMonthScreenVisible] = useState(false)
+  const [monthBarDelays, setMonthBarDelays] = useState<number[]>([])
+  const [drinkScreenVisible, setDrinkScreenVisible] = useState(false)
+  const [locationScreenVisible, setLocationScreenVisible] = useState(false)
+  const [locationCounts, setLocationCounts] = useState<number[]>([])
   const [sizeScreenVisible, setSizeScreenVisible] = useState(false)
   const [specialScreenVisible, setSpecialScreenVisible] = useState(false)
   const [timingScreenVisible, setTimingScreenVisible] = useState(false)
   const [nameScreenVisible, setNameScreenVisible] = useState(false)
   const [starbucksScreenVisible, setStarbucksScreenVisible] = useState(false)
   const animatedBrightCount = useCountUp(brightCountSection, summary.brightCount, loading)
+  const monthBarCount = summary.monthBars.length
+
+  useEffect(() => {
+    const section = monthScreenSection.current
+    if (!section) return
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting || loading || monthBarCount === 0) return
+      setMonthBarDelays(createRandomBarDelays(monthBarCount))
+      setMonthScreenVisible(true)
+      observer.disconnect()
+    }, { threshold: 0.3 })
+
+    observer.observe(section)
+    return () => observer.disconnect()
+  }, [loading, monthBarCount])
+
+  useEffect(() => {
+    const section = drinkScreenSection.current
+    if (!section) return
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return
+      setDrinkScreenVisible(true)
+      observer.disconnect()
+    }, { threshold: 0.3 })
+
+    observer.observe(section)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    const section = locationScreenSection.current
+    if (!section) return
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return
+      setLocationScreenVisible(true)
+      observer.disconnect()
+    }, { threshold: 0.3 })
+
+    observer.observe(section)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (!locationScreenVisible || loading || summary.locations.length === 0) return
+
+    const targets = summary.locations.slice(0, 5).map((item) => number(item.count))
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const duration = reducedMotion ? 0 : 1200
+    const startTime = performance.now()
+    let animationFrame = 0
+
+    const animate = (time: number) => {
+      const progress = duration ? Math.min((time - startTime) / duration, 1) : 1
+      const easedProgress = 1 - (1 - progress) ** 3
+      setLocationCounts(targets.map((target) => Math.round(target * easedProgress)))
+      if (progress < 1) animationFrame = window.requestAnimationFrame(animate)
+    }
+
+    animationFrame = window.requestAnimationFrame(animate)
+    return () => window.cancelAnimationFrame(animationFrame)
+  }, [locationScreenVisible, loading, summary.locations])
 
   useEffect(() => {
     const section = sizeScreenSection.current
@@ -357,7 +445,7 @@ function App() {
           </p>
         </section>
 
-        <section className="screen data-screen month-screen">
+        <section ref={monthScreenSection} className={`screen data-screen month-screen${monthScreenVisible ? ' is-visible' : ''}`}>
           <h2>{loading ? 'Finding your peak…' : `${topMonth} was your most caffeinated month 📈`}</h2>
           <div className="month-stat"><strong>{loading ? '—' : topMonthCount.toLocaleString()}</strong><span>orders</span></div>
           <div className="chart-card" aria-label="Monthly coffee distribution">
@@ -365,13 +453,21 @@ function App() {
               <BarChart data={monthChartData} margin={{ top: 18, right: 4, left: 4, bottom: 0 }}>
                 <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#DDBB91', fontSize: 9 }} />
                 <Tooltip cursor={{ fill: 'rgba(255,255,255,.035)' }} contentStyle={{ background: '#241710', border: '1px solid rgba(255,255,255,.08)', borderRadius: 12, color: '#fff' }} />
-                <Bar dataKey="count" radius={[8, 8, 2, 2]} fill="#E1A45E" />
+                <Bar dataKey="count" radius={[8, 8, 2, 2]} fill="#E1A45E" isAnimationActive={false}>
+                  {monthChartData.map((item, index) => (
+                    <Cell
+                      className="month-bar-cell"
+                      key={item.month}
+                      style={{ animationDelay: `${monthBarDelays[index] ?? 0}s` }}
+                    />
+                  ))}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
         </section>
 
-        <section className="screen data-screen drink-screen">
+        <section ref={drinkScreenSection} className={`screen data-screen drink-screen${drinkScreenVisible ? ' is-visible' : ''}`}>
           <h3>
             {loading ? 'Finding your favorite drink…' : <><span className="drink-reveal drink-reveal-first">{favoriteDrink}</span> had you locked in at work.</>}
             {' '}You ordered <span className={loading ? undefined : 'drink-reveal drink-reveal-second'}>{loading ? '—' : favoriteDrink}</span>,{' '}
@@ -379,7 +475,11 @@ function App() {
           </h3>
           <ol className="drink-rank-list">
             {summary.drinks.map((item, index) => (
-              <li className={`drink-rank drink-rank-${index + 1}`} key={item.drink}>
+              <li
+                className={`drink-rank drink-rank-${index + 1}`}
+                key={item.drink}
+                style={{ animationDelay: `${index * 0.12}s` }}
+              >
                 <span className="drink-rank-number">{index + 1}.</span>
                 <strong>{item.drink}</strong>
               </li>
@@ -387,10 +487,10 @@ function App() {
           </ol>
         </section>
 
-        <section className="screen data-screen location-screen">
+        <section ref={locationScreenSection} className={`screen data-screen location-screen${locationScreenVisible ? ' is-visible' : ''}`}>
           <h2>{loading ? 'Finding your coffee spots…' : 'Your Amazon coffee in a map.'}</h2>
           <ol className="location-bubbles" aria-label="Top five coffee locations">
-            {topLocations.map((item) => {
+            {topLocations.map((item, index) => {
               const count = number(item.count)
               const size = Math.round(72 + 112 * Math.sqrt(Math.max(count, 0) / largestLocationCount))
               const colorTier = locationAmountTiers.indexOf(count) + 1
@@ -403,7 +503,7 @@ function App() {
                 >
                   <span className="location-bubble-copy">
                     <strong>{item.location}</strong>
-                    <small>{count}</small>
+                    <small>{locationCounts[index] ?? 0}</small>
                   </span>
                 </li>
               )
