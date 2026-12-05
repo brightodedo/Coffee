@@ -4,6 +4,13 @@ import './App.css'
 
 type MonthResult = { month?: string; year?: number; count?: number }
 type DrinkResult = { drink?: string | null; count?: number }
+type DunkinOrder = {
+  orderLocation?: string
+  order?: string
+  orderSize?: string
+  drinkTemperature?: string
+  orderDate?: string
+}
 
 type ApiSummary = {
   count: number
@@ -118,6 +125,7 @@ function App() {
   const timingScreenSection = useRef<HTMLElement>(null)
   const nameScreenSection = useRef<HTMLElement>(null)
   const starbucksScreenSection = useRef<HTMLElement>(null)
+  const dunkinScreenSection = useRef<HTMLElement>(null)
   const [monthScreenVisible, setMonthScreenVisible] = useState(false)
   const [monthBarDelays, setMonthBarDelays] = useState<number[]>([])
   const [drinkScreenVisible, setDrinkScreenVisible] = useState(false)
@@ -129,6 +137,8 @@ function App() {
   const [timingScreenVisible, setTimingScreenVisible] = useState(false)
   const [nameScreenVisible, setNameScreenVisible] = useState(false)
   const [starbucksScreenVisible, setStarbucksScreenVisible] = useState(false)
+  const [dunkinScreenVisible, setDunkinScreenVisible] = useState(false)
+  const [dunkinOrder, setDunkinOrder] = useState<DunkinOrder | null>(null)
   const animatedBrightCount = useCountUp(brightCountSection, summary.brightCount, loading)
   const monthBarCount = summary.monthBars.length
 
@@ -252,6 +262,20 @@ function App() {
   }, [])
 
   useEffect(() => {
+    const section = dunkinScreenSection.current
+    if (!section) return
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return
+      setDunkinScreenVisible(true)
+      observer.disconnect()
+    }, { threshold: 0.3 })
+
+    observer.observe(section)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
     const section = timingScreenSection.current
     if (!section) return
 
@@ -366,6 +390,23 @@ function App() {
           oddName: oddNameData?.result,
           starbucks: Array.isArray(starbucksData?.starbucksLocations) ? starbucksData.starbucksLocations : [],
         })
+
+        try {
+          const dunkinResponse = await fetch(`${apiBaseUrl}/rhea/dunkinDonuts`)
+          if (!dunkinResponse.ok) throw new Error(`Dunkin endpoint returned ${dunkinResponse.status}`)
+          const dunkinData: unknown = await dunkinResponse.json()
+          if (!isRecord(dunkinData) || !isRecord(dunkinData.result)) throw new Error('Dunkin endpoint returned an invalid response')
+          const dunkinResult = dunkinData.result
+          setDunkinOrder({
+            orderLocation: typeof dunkinResult['Order Location'] === 'string' ? dunkinResult['Order Location'] : undefined,
+            order: typeof dunkinResult.Order === 'string' ? dunkinResult.Order : undefined,
+            orderSize: typeof dunkinResult['Order size'] === 'string' ? dunkinResult['Order size'] : undefined,
+            drinkTemperature: typeof dunkinResult['Drink Temperature'] === 'string' ? dunkinResult['Drink Temperature'] : undefined,
+            orderDate: typeof dunkinResult['Order date'] === 'string' ? dunkinResult['Order date'] : undefined,
+          })
+        } catch (error) {
+          console.error('Failed to load Dunkin order:', error)
+        }
       } catch (error) {
         console.error('Failed to load coffee analytics:', error)
       } finally {
@@ -431,6 +472,12 @@ function App() {
       ? String(value)
       : date.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
   }
+  const dunkinDate = dunkinOrder?.orderDate
+  const dunkinDateLabel = dunkinDate
+    ? Number.isNaN(new Date(dunkinDate).getTime())
+      ? dunkinDate
+      : new Date(dunkinDate).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+    : '—'
 
   return (
     <div className="app-shell" style={motion}>
@@ -672,6 +719,16 @@ function App() {
               )
             })}
           </div>
+        </section>
+
+        <section ref={dunkinScreenSection} className={`screen data-screen dunkin-screen${dunkinScreenVisible ? ' is-visible' : ''}`}>
+          <h2 className="dunkin-story">
+            {loading ? 'Retracing your farthest coffee run…' : <>This year you went further for coffee, far off as <strong>Atlanta</strong>, <strong>{dunkinOrder?.orderLocation ?? '—'}</strong>, to get a <strong>{dunkinOrder?.orderSize ?? '—'} {dunkinOrder?.drinkTemperature ?? '—'} {dunkinOrder?.order ?? '—'}</strong> on <strong>{dunkinDateLabel}</strong>.</>}
+          </h2>
+          <figure className="dunkin-polaroid">
+            <img src="/dunkin-donuts-order.png" alt="A Caramel Creme Coffee from Dunkin Donuts" />
+            <figcaption>Atlanta · {dunkinDateLabel}</figcaption>
+          </figure>
         </section>
 
         <section className="screen closing-screen">
